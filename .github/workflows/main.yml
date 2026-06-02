@@ -1,0 +1,47 @@
+name: Build Flutter APK From MediaFire
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download File From MediaFire
+        run: |
+          # MediaFire se direct link nikal kar download karna
+          DIRECT_LINK=$(curl -s "https://www.mediafire.com/file/pqwyfa4z94uwius/Document+from+Muhammad+Sikandar/file" | grep -o 'https://download[^"]*' | head -n 1)
+          if [ -z "$DIRECT_LINK" ]; then
+            echo "Error: Direct link nahi mila!" && exit 1
+          fi
+          curl -L -o app_code.zip "$DIRECT_LINK"
+          unzip app_code.zip -d flutter_project
+          
+      - name: Set up Java
+        uses: actions/setup-java@v3
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+          
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          
+      - name: Build APK
+        run: |
+          cd flutter_project
+          # FlutterFlow folder ke andar switch karne ke liye
+          if [ -d "flutterflow" ]; then cd flutterflow; fi
+          find . -name "pubspec.yaml" -exec dirname {} \; | while read dir; do
+            cd "$dir"
+            flutter pub get
+            flutter build apk --release
+            break
+          fi
+          
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-apk
+          path: |
+            **/build/app/outputs/flutter-apk/app-release.apk
